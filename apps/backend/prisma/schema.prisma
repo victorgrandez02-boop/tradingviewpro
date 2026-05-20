@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id          Int      @id @default(autoincrement())
+  name        String
+  layout_json String
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+}
+
+model Watchlist {
+  id           Int      @id @default(autoincrement())
+  name         String
+  symbols_json String
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+}
+
+model Drawing {
+  id           Int      @id @default(autoincrement())
+  workspace_id Int
+  symbol       String
+  market       String
+  timeframe    String
+  type         String
+  payload_json String
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+}
+
+model Alert {
+  id            Int          @id @default(autoincrement())
+  symbol        String?      
+  market        String       
+  timeframe     String       @default("1d")
+  dailyBias     String?      
+  setup1h       String?      
+  minScore      Int          @default(0)
+  minRs         Float        @default(-100)
+  isActive      Boolean      @default(true)
+  cooldownMin   Int          @default(60) 
+  state         String       @default("IDLE") 
+  lastTriggered DateTime?
+  events        AlertEvent[]
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @updatedAt
+}
+
+model AlertEvent {
+  id          Int      @id @default(autoincrement())
+  alertId     Int
+  alert       Alert    @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  symbol      String   
+  price       Float    
+  message     String   
+  isRead      Boolean  @default(false)
+  triggeredAt DateTime @default(now())
+}

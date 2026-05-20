@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "baseUrl": ".",
+    "paths": {
+      "@trading/shared": ["./packages/shared/src/index.ts"],
+      "@trading/indicators": ["./packages/indicators/src/index.ts"],
+      "@trading/indicators/*": ["./packages/indicators/*"]
+    },
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}

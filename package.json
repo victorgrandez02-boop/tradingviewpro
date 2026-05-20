@@ -1,0 +1,14 @@
+{
+  "name": "trading-terminal",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "prisma:migrate": "npm run prisma:migrate --workspace=apps/backend",
+    "prisma:generate": "npm run prisma:generate --workspace=apps/backend"
+  }
+}

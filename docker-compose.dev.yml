@@ -1,0 +1,98 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: trading_terminal
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d trading_terminal"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - trading-network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - trading-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile.dev
+    environment:
+      DATABASE_URL: postgresql://user:password@postgres:5432/trading_terminal
+      REDIS_URL: redis://redis:6379
+      PORT: 3001
+      # Cargar claves de la red local y otros
+      ALPACA_API_KEY: "${ALPACA_API_KEY}"
+      ALPACA_API_SECRET: "${ALPACA_API_SECRET}"
+      ALPACA_BASE_URL: "${ALPACA_BASE_URL}"
+      BINANCE_API_KEY: "${BINANCE_API_KEY}"
+      BINANCE_API_SECRET: "${BINANCE_API_SECRET}"
+      BINANCE_WS_BASE: "${BINANCE_WS_BASE}"
+    ports:
+      - "3002:3001"
+    volumes:
+      - ./apps/backend:/usr/src/app/apps/backend
+      - ./packages/shared:/usr/src/app/packages/shared
+      - ./packages/indicators:/usr/src/app/packages/indicators
+      - ./tsconfig.json:/usr/src/app/tsconfig.json
+      # Evitar pisar el node_modules generado de Linux con el de Windows
+      - /usr/src/app/apps/backend/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/ping').then(res => res.status === 200 ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - trading-network
+    command: >
+      sh -c "
+      echo 'Sincronizando esquema de base de datos con Prisma...' &&
+      npx prisma db push --schema=prisma/schema.prisma &&
+      npm run dev
+      "
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile.dev
+    environment:
+      NEXT_PUBLIC_API_URL: "http://192.168.100.44:3002"
+      WATCHPACK_POLLING: "true" # Asegura hot reload en Windows montando volumen
+    ports:
+      - "4001:4001"
+    volumes:
+      - ./apps/frontend:/usr/src/app/apps/frontend
+      - ./packages/shared:/usr/src/app/packages/shared
+      - ./packages/indicators:/usr/src/app/packages/indicators
+      - ./tsconfig.json:/usr/src/app/tsconfig.json
+      # Evitar pisar el node_modules y cache .next de Linux
+      - /usr/src/app/apps/frontend/node_modules
+      - /usr/src/app/apps/frontend/.next
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - trading-network
+
+volumes:
+  postgres_dev_data:
+
+networks:
+  trading-network:
+    driver: bridge
